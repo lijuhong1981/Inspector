@@ -122,7 +122,8 @@ class TSLGraphEditor extends Extension {
 
 		} );
 
-		window.addEventListener( 'message', this.onMessage.bind( this ) );
+		this._handleMessage = this.onMessage.bind( this );
+		window.addEventListener( 'message', this._handleMessage );
 
 	}
 
@@ -903,6 +904,22 @@ class TSLGraphEditor extends Extension {
 			this.iframe.contentWindow.postMessage( message, this.editorOrigin );
 
 		}
+
+	}
+
+	dispose() {
+
+		window.removeEventListener( 'message', this._handleMessage );
+		this._handleMessage = null;
+
+		if ( this._codeSaveTimeout ) {
+
+			clearTimeout( this._codeSaveTimeout );
+			this._codeSaveTimeout = null;
+
+		}
+
+		super.dispose();
 
 	}
 

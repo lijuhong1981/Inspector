@@ -26,10 +26,11 @@
 	</style>
 
 	<script>
-		// 动态生成 importmap（必须在任何模块加载前），three 版本来自 localStorage，默认 0.186.1
+		// 动态生成 importmap（必须在任何模块加载前），three 版本来自 localStorage，默认 0.187.0
+
 		( function () {
 
-			var version = localStorage.getItem( 'three-version' ) || '0.186.1';
+			var version = localStorage.getItem( 'three-version' ) || '0.187.0';
 			window.__threeVersion = version;
 
 			var im = document.createElement( 'script' );
@@ -58,6 +59,7 @@
 			<option value="0.184.0">0.184.0</option>
 			<option value="0.185.0">0.185.0</option>
 			<option value="0.186.1">0.186.1</option>
+			<option value="0.187.0">0.187.0</option>
 		</select>
 	</div>
 

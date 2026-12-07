@@ -77,9 +77,26 @@ gui.add( params, 'reset' );
 
 const pos = { x: 0, y: 0.5, z: 0 };
 const folder = gui.addFolder( '位置' );
-folder.add( pos, 'x' ).step( 0.1 );
-folder.add( pos, 'y' ).step( 0.1 );
+const xItem = folder.add( pos, 'x' ).step( 0.1 );
+const yItem = folder.add( pos, 'y' ).step( 0.1 );
 const zItem = folder.add( pos, 'z' ).step( 0.1 );
+
+// 重置位置：动画循环读取 pos，因此修改后立即生效，并同步面板输入框
+folder.add( {
+	reset: () => {
+
+		pos.x = 0;
+		pos.y = 0.5;
+		pos.z = 0;
+
+		xItem.setValue( pos.x );
+		yItem.setValue( pos.y );
+		zItem.setValue( pos.z );
+
+		console.log( '[test] position reset' );
+
+	}
+}, 'reset' ).name( '重置位置' );
 
 // 演示作者定制的 remove / removeFolder / open / close（默认不执行，去掉注释即可验证）
 // colorItem.remove();

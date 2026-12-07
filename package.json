@@ -1,20 +1,21 @@
 {
   "name": "@lijuhong1981/inspector",
-  "version": "1.1.0",
-  "description": "",
+  "version": "1.2.0",
+  "description": "基于 three.js 官方 Inspector 增强的 WebGPU/WebGL 调试工具，支持参数面板、性能/内存分析、Color Grading 与 TSL Graph 扩展。",
   "type": "module",
   "module": "index.js",
   "main": "index.js",
   "files": [
     "index.js",
-    "inspector/"
+    "inspector/",
+    "LICENSE",
+    "NOTICE"
   ],
   "publishConfig": {
     "access": "public"
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "build": "rollup --config rollup.config.js"
+    "test": "echo \"Error: no test specified\" && exit 1"
   },
   "repository": {
     "type": "git",
@@ -37,12 +38,10 @@
     "url": "https://github.com/lijuhong1981/Inspector/issues"
   },
   "homepage": "https://github.com/lijuhong1981/Inspector#readme",
+  "peerDependencies": {
+    "three": ">=0.181.0 <0.188.0"
+  },
   "devDependencies": {
-    "@rollup/plugin-commonjs": "^29.0.2",
-    "@rollup/plugin-node-resolve": "^16.0.3",
-    "@rollup/plugin-terser": "^1.0.0",
-    "rollup": "^4.60.3",
-    "rollup-plugin-delete": "^3.0.2",
-    "three": ">=0.181.0"
+    "three": ">=0.181.0 <0.188.0"
   }
 }

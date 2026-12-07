@@ -127,21 +127,35 @@ class ValueNumber extends Value {
 
 	addDragHandler() {
 
+		const threshold = 2;
+
+		let isPressed = false;
 		let isDragging = false;
-		let startY, startValue;
+		let startX, startY, startValue;
 
 		this.input.style.touchAction = 'none';
 
-		this.input.addEventListener( 'pointerdown', ( e ) => {
+		const onPointerMove = ( e ) => {
 
-			isDragging = true;
-			startY = e.clientY;
-			startValue = parseFloat( this.input.value );
-			document.body.style.cursor = 'ns-resize';
+			// start dragging only after a vertical movement, a horizontal one selects text
 
-		} );
+			if ( isPressed ) {
 
-		document.addEventListener( 'pointermove', ( e ) => {
+				if ( Math.abs( e.clientY - startY ) > threshold ) {
+
+					isPressed = false;
+					isDragging = true;
+					startY = e.clientY;
+					this.input.blur();
+					document.body.style.cursor = 'ns-resize';
+
+				} else if ( Math.abs( e.clientX - startX ) > threshold ) {
+
+					isPressed = false;
+
+				}
+
+			}
 
 			if ( isDragging ) {
 
@@ -172,9 +186,11 @@ class ValueNumber extends Value {
 
 			}
 
-		} );
+		};
 
-		document.addEventListener( 'pointerup', () => {
+		const onPointerUp = () => {
+
+			isPressed = false;
 
 			if ( isDragging ) {
 
@@ -182,6 +198,24 @@ class ValueNumber extends Value {
 				document.body.style.cursor = 'default';
 
 			}
+
+			document.removeEventListener( 'pointermove', onPointerMove );
+			document.removeEventListener( 'pointerup', onPointerUp );
+
+		};
+
+		this.input.addEventListener( 'pointerdown', ( e ) => {
+
+			isPressed = true;
+			startX = e.clientX;
+			startY = e.clientY;
+			startValue = parseFloat( this.input.value );
+
+			// 仅在拖拽期间监听 document，避免每个数值控件常驻全局监听
+			document.removeEventListener( 'pointermove', onPointerMove );
+			document.removeEventListener( 'pointerup', onPointerUp );
+			document.addEventListener( 'pointermove', onPointerMove );
+			document.addEventListener( 'pointerup', onPointerUp );
 
 		} );
 

@@ -61,7 +61,7 @@ class Timeline extends Tab {
 		this.buildUI();
 
 		// Bind window resize to update graph bounds
-		window.addEventListener( 'resize', () => {
+		this._handleWindowResize = () => {
 
 			if ( this.isActive && ! this.isRecording && this.frames.length > 0 ) {
 
@@ -69,7 +69,9 @@ class Timeline extends Tab {
 
 			}
 
-		} );
+		};
+
+		window.addEventListener( 'resize', this._handleWindowResize );
 
 	}
 
@@ -77,7 +79,7 @@ class Timeline extends Tab {
 
 		super.init( inspector );
 
-		this.profiler.addEventListener( 'resize', () => {
+		this._handleProfilerResize = () => {
 
 			if ( this.isActive && ! this.isRecording && this.frames.length > 0 ) {
 
@@ -85,7 +87,37 @@ class Timeline extends Tab {
 
 			}
 
-		} );
+		};
+
+		this.profiler.addEventListener( 'resize', this._handleProfilerResize );
+
+	}
+
+	dispose() {
+
+		if ( this._handleWindowResize ) {
+
+			window.removeEventListener( 'resize', this._handleWindowResize );
+			this._handleWindowResize = null;
+
+		}
+
+		if ( this._handleProfilerResize && this.profiler ) {
+
+			this.profiler.removeEventListener( 'resize', this._handleProfilerResize );
+			this._handleProfilerResize = null;
+
+		}
+
+		// 录制中销毁时还原被替换的 backend 方法
+		if ( this.originalMethods.size > 0 && this.renderer ) {
+
+			this.stopRecording();
+			this.isRecording = false;
+
+		}
+
+		super.dispose();
 
 	}
 
@@ -618,6 +650,8 @@ class Timeline extends Tab {
 
 						if ( this.currentFrame ) {
 
+							this.resolveIndirectTriangles( this.currentFrame );
+
 							this.currentFrame.fps = this.renderer.inspector ? this.renderer.inspector.fps : 0;
 
 							if ( ! isFinite( this.currentFrame.fps ) ) {
@@ -657,7 +691,7 @@ class Timeline extends Tab {
 
 						}
 
-						this.currentFrame = { id: frameNumber, calls: [], fps: 0, triangles: 0 };
+						this.currentFrame = { id: frameNumber, calls: [], fps: 0, triangles: 0, indirectDraws: [] };
 						this.frames.push( this.currentFrame );
 
 						if ( this.frames.length > LIMIT ) {
@@ -680,6 +714,16 @@ class Timeline extends Tab {
 						if ( details.triangles !== undefined ) {
 
 							this.currentFrame.triangles += details.triangles;
+
+						} else if ( details.indirect === true ) {
+
+							const renderObject = args[ 0 ];
+
+							this.currentFrame.indirectDraws.push( {
+								details,
+								attribute: renderObject.getIndirect(),
+								offset: renderObject.getIndirectOffset()
+							} );
 
 						}
 
@@ -713,11 +757,68 @@ class Timeline extends Tab {
 
 			if ( this.currentFrame ) {
 
+				this.resolveIndirectTriangles( this.currentFrame );
+
 				this.currentFrame.fps = this.renderer.inspector ? this.renderer.inspector.fps : 0;
 
 			}
 
 		}
+
+	}
+
+	resolveIndirectTriangles( frame ) {
+
+		const draws = frame.indirectDraws;
+
+		if ( ! draws || draws.length === 0 ) return;
+
+		frame.indirectDraws = null;
+
+		// 兼容缺少 GPU 回读接口的 three 版本
+		if ( typeof this.renderer.getArrayBufferAsync !== 'function' ) return;
+
+		// the draw arguments live on the GPU: [ vertexCount | indexCount, instanceCount, ... ]. the buffer is read
+		// once per frame, after the frame was submitted and before the next one changes it
+
+		const readbacks = new Map();
+
+		for ( const draw of draws ) {
+
+			if ( readbacks.has( draw.attribute ) === false ) {
+
+				readbacks.set( draw.attribute, this.renderer.getArrayBufferAsync( draw.attribute ) );
+
+			}
+
+		}
+
+		Promise.all( draws.map( ( draw ) => readbacks.get( draw.attribute ) ) ).then( ( buffers ) => {
+
+			for ( let i = 0; i < draws.length; i ++ ) {
+
+				const draw = draws[ i ];
+				const data = new Uint32Array( buffers[ i ] );
+				const offsets = Array.isArray( draw.offset ) ? draw.offset : [ draw.offset ];
+
+				let triangles = 0;
+
+				for ( const offset of offsets ) {
+
+					const index = offset / 4;
+
+					triangles += Math.floor( data[ index ] / 3 ) * data[ index + 1 ];
+
+				}
+
+				draw.details.triangles = triangles;
+				frame.triangles += triangles;
+
+			}
+
+			if ( this.isRecording === false && this.frames.includes( frame ) ) this.renderSlider();
+
+		} );
 
 	}
 
@@ -871,14 +972,24 @@ class Timeline extends Tab {
 
 						if ( renderObject.object.isMesh || renderObject.object.isSprite ) {
 
-							details.triangles = drawParams.vertexCount / 3;
+							// the WebGL backend doesn't support indirect draws, it draws with the parameters of the geometry
 
-							if ( renderObject.object.count > 1 ) {
+							if ( this.renderer.backend.isWebGPUBackend === true && typeof renderObject.getIndirect === 'function' && renderObject.getIndirect() !== null ) {
 
-								details.instance = renderObject.object.count;
+								details.indirect = true;
 
-								details[ 'triangles per instance' ] = details.triangles;
-								details.triangles *= details.instance;
+							} else {
+
+								details.triangles = drawParams.vertexCount / 3;
+
+								if ( renderObject.object.count > 1 ) {
+
+									details.instance = renderObject.object.count;
+
+									details[ 'triangles per instance' ] = details.triangles;
+									details.triangles *= details.instance;
+
+								}
 
 							}
 

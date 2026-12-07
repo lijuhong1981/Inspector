@@ -118,6 +118,8 @@ export class Profiler extends EventDispatcher {
 		// Initial check
 		handleOrientationChange();
 
+		this._handleOrientationChange = handleOrientationChange;
+
 		// Listen for orientation changes
 		window.addEventListener( 'orientationchange', handleOrientationChange );
 		window.addEventListener( 'resize', handleOrientationChange );
@@ -173,7 +175,7 @@ export class Profiler extends EventDispatcher {
 		};
 
 		// Listen for window resize events
-		window.addEventListener( 'resize', () => {
+		this._handleWindowResize = () => {
 
 			if ( this.isSmallScreen ) {
 
@@ -202,7 +204,9 @@ export class Profiler extends EventDispatcher {
 			this.checkHeaderScroll();
 			this.notifyLayoutChange();
 
-		} );
+		};
+
+		window.addEventListener( 'resize', this._handleWindowResize );
 
 	}
 
@@ -2251,6 +2255,21 @@ export class Profiler extends EventDispatcher {
 	}
 
 	dispose() {
+
+		if ( this._handleOrientationChange ) {
+
+			window.removeEventListener( 'orientationchange', this._handleOrientationChange );
+			window.removeEventListener( 'resize', this._handleOrientationChange );
+			this._handleOrientationChange = null;
+
+		}
+
+		if ( this._handleWindowResize ) {
+
+			window.removeEventListener( 'resize', this._handleWindowResize );
+			this._handleWindowResize = null;
+
+		}
 
 		for ( const tab of Object.values( this.tabs ) ) {
 

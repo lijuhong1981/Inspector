@@ -78,6 +78,7 @@ class Inspector extends RendererInspector {
 		this.once = {};
 		this.extensionsData = new WeakMap();
 		this.previousConsoleFunction = null;
+		this._consoleFunction = null;
 		this._domObserver = null;
 
 		this.displayCycle = {
@@ -128,7 +129,7 @@ class Inspector extends RendererInspector {
 
 		if ( this.settings.extensions[ name ] && this.settings.extensions[ name ].loaded ) {
 
-			callback( this.settings.extensions[ name ] );
+			callback( this.settings.extensions[ name ].tab );
 
 		} else {
 
@@ -235,7 +236,10 @@ class Inspector extends RendererInspector {
 
 	}
 
-	resolveConsole( type, message, stackTrace = null ) {
+	resolveConsole( type, message, ...params ) {
+
+		// 兼容 three 的 stackTrace 参数，同时保留其余参数到控制台输出
+		const stackTrace = params[ 0 ];
 
 		switch ( type ) {
 
@@ -243,7 +247,7 @@ class Inspector extends RendererInspector {
 
 				this.console.addMessage( 'info', message );
 
-				console.log( message );
+				console.log( message, ...params );
 
 				break;
 
@@ -253,11 +257,11 @@ class Inspector extends RendererInspector {
 
 				if ( stackTrace && stackTrace.isStackTrace ) {
 
-					console.warn( stackTrace.getError( message ) );
+					console.warn( stackTrace.getError( message ), ...params.slice( 1 ) );
 
 				} else {
 
-					console.warn( message );
+					console.warn( message, ...params );
 
 				}
 
@@ -269,11 +273,11 @@ class Inspector extends RendererInspector {
 
 				if ( stackTrace && stackTrace.isStackTrace ) {
 
-					console.error( stackTrace.getError( message ) );
+					console.error( stackTrace.getError( message ), ...params.slice( 1 ) );
 
 				} else {
 
-					console.error( message );
+					console.error( message, ...params );
 
 				}
 
@@ -293,7 +297,7 @@ class Inspector extends RendererInspector {
 
 			this.previousConsoleFunction = previousConsoleFunction;
 
-			setConsoleFunction( ( type, message, ...params ) => {
+			this._consoleFunction = ( type, message, ...params ) => {
 
 				if ( previousConsoleFunction ) {
 
@@ -303,7 +307,9 @@ class Inspector extends RendererInspector {
 
 				this.resolveConsole( type, message, ...params );
 
-			} );
+			};
+
+			setConsoleFunction( this._consoleFunction );
 
 			if ( this.isAvailable ) {
 
@@ -386,12 +392,15 @@ class Inspector extends RendererInspector {
 
 		} else {
 
-			if ( this.previousConsoleFunction ) {
+			// 仅在当前 hook 仍是本实例安装的时候恢复（默认恢复为 null），避免影响后挂载的 Inspector
+			if ( this._consoleFunction && getConsoleFunction() === this._consoleFunction ) {
 
 				setConsoleFunction( this.previousConsoleFunction );
-				this.previousConsoleFunction = undefined;
 
 			}
+
+			this.previousConsoleFunction = null;
+			this._consoleFunction = null;
 
 			if ( this._domObserver !== null ) {
 
@@ -468,9 +477,9 @@ class Inspector extends RendererInspector {
 
 		data.cpu = this.getAverageDeltaTime( data, 'cpu' );
 		data.gpu = this.getAverageDeltaTime( data, 'gpu' );
-		data.total = data.cpu + data.gpu;
 
-		// children
+		// children: the CPU time of a render or compute call includes the calls nested in it, the GPU time of each
+		// pass is measured separately
 
 		for ( const child of stats.children ) {
 
@@ -478,11 +487,11 @@ class Inspector extends RendererInspector {
 
 			const childData = this.getStatsData( child.cid );
 
-			data.cpu += childData.cpu;
 			data.gpu += childData.gpu;
-			data.total += childData.total;
 
 		}
+
+		data.total = data.cpu + data.gpu;
 
 	}
 
@@ -567,9 +576,8 @@ class Inspector extends RendererInspector {
 
 		}
 
-		// improve stats using previous frame
+		// the time since the last frame which rendered, see RendererInspector.finish()
 
-		frame.deltaTime = frame.startTime - previousFrame.startTime;
 		frame.miscellaneous = frame.deltaTime - frame.total;
 
 		if ( frame.miscellaneous < 0 ) {

@@ -290,7 +290,7 @@ Shares the same state across any page within the current origin.` );
 		extension.active = true;
 
 		const ExtensionClass = extension.class; // @reviser lijuhong 直接使用class，不再使用url动态加载
-		const extensionTab = new ExtensionClass();
+		const extensionTab = new ExtensionClass( { nonce: inspector.nonce } );
 
 		inspector.addTab( extensionTab );
 
