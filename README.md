@@ -1,3 +1,5 @@
+> **⚠️ 已归档**：本仓库已迁移至 [threeLibrary](https://github.com/lijuhong1981/threeLibrary) monorepo（packages/Inspector），后续维护请移步该仓库，本仓库仅作历史留存。
+
 # Inspector
 
 基于threejs最新版的[Inspector](https://github.com/mrdoob/three.js/tree/dev/examples/jsm/inspector)修改而来。
